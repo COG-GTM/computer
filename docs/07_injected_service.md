@@ -215,16 +215,14 @@ Caveat: **no on-disk persistence yet** (`packages/computerd/README.md`). The sam
 These behaviours aren't fully specified yet. File an issue if your
 use case depends on a particular resolution.
 
-- **Connection auth.** Today the WebSocket endpoint trusts anything
-  that can reach the port. On Cloudflare Containers that's safe
-  because only the owning DO can reach the container's TCP port, but
-  the moment we support providers with broader network exposure the
-  server needs its own auth on the RPC handshake. Candidates: a
-  short-lived shared secret minted by the workspace and passed via an
-  env var, a per-connection challenge, or an mTLS client cert
-  provisioned at boot. The wire surface
-  ([08. Capnweb Interface](./08_capnweb_interface.md)) will need a
-  hello/auth phase before the bootstrap stub is exposed.
+- **Connection auth.** Today the WebSocket endpoint requires the
+  `RPC_CLIENT_SECRET` bearer token on the upgrade and refuses
+  everything when no secret is set (see the table above). The secret
+  is long-lived for the container's lifetime. Providers with broader
+  network exposure may want something stronger: a per-connection
+  challenge, or an mTLS client cert provisioned at boot. The wire
+  surface ([08. Capnweb Interface](./08_capnweb_interface.md)) would
+  then need a hello/auth phase before the bootstrap stub is exposed.
 - **Process user and file ownership.** `computerd` currently runs as
   whatever user the sandbox image's `ENTRYPOINT` runs as — typically
   `root`, which is a poor default for a process that mounts FUSE and

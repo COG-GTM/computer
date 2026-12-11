@@ -320,7 +320,7 @@ type WireError = {
 | `EEXEC_BUSY` | `exec` was called with an `id` that's already in use by a live run. |
 | `ELOG_TRUNCATED` | `getExec` resume point is older than the retained log. |
 | `ESHUTDOWN` | **(reserved)** Server is shutting down; reconnect after the next boot. Not raised today. |
-| `EAUTH` | **(reserved)** Handshake auth failed. Not raised today — the handshake is unauthenticated; see [07. Injected Service](./07_injected_service.md). |
+| `EAUTH` | **(reserved)** Handshake auth failed. Not raised today — computerd refuses an upgrade without the bearer secret with HTTP 401 before any session starts; see [07. Injected Service](./07_injected_service.md). |
 | `EPROTOCOL` | **(reserved)** Wire framing or version mismatch. Not raised today. |
 
 The host-side capnweb adapter rethrows as `WorkspaceError`. Today
