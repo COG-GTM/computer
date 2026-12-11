@@ -583,7 +583,16 @@ async function startComputerd({
 }) {
   const child = spawn(cliPath, {
     cwd: packageRoot,
-    env: { ...process.env, MOUNT_POINT: mountPoint, PORT: String(port), ...env },
+    // Most cases here exercise the surface itself rather than its
+    // authorization, so they opt into the anonymous mode the harnesses
+    // use. The authorization cases override it.
+    env: {
+      ...process.env,
+      MOUNT_POINT: mountPoint,
+      PORT: String(port),
+      RPC_ALLOW_ANONYMOUS: "1",
+      ...env,
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
 
@@ -852,13 +861,131 @@ test("RPC_CLIENT_SECRET gates the HTTP surface but not /health", async (_ctx) =>
   expect(upgrade).toMatch(/^HTTP\/1\.1 401 /);
 });
 
-test("without RPC_CLIENT_SECRET every route stays open", async (_ctx) => {
+test("without RPC_CLIENT_SECRET every route but /health refuses", async (_ctx) => {
+  // No secret means there is nothing a caller could present, so the
+  // surface has to refuse rather than hand shell exec to whoever can
+  // reach the port.
   const port = await getAvailablePort();
   const mountPoint = await fs.mkdtemp(path.join(os.tmpdir(), "computerd-noauth-"));
-  await startComputerd({ port, mountPoint, env: { FUSE_MOUNT: "none" } });
+  await startComputerd({
+    port,
+    mountPoint,
+    env: { FUSE_MOUNT: "none", RPC_CLIENT_SECRET: "", RPC_ALLOW_ANONYMOUS: "" },
+  });
+  const base = `http://127.0.0.1:${port}`;
+
+  expect((await request(`${base}/health`)).statusCode).toBe(200);
+
+  for (const route of ["/", "/__computerd/info", "/__computerd/stats", "/api/watermarks"]) {
+    const res = await request(`${base}${route}`);
+    expect(res.statusCode, route).toBe(401);
+  }
+
+  // Any bearer token is refused too: with no expected secret there is
+  // nothing it could match.
+  const guessed = await request(`${base}/__computerd/info`, {
+    headers: { authorization: "Bearer anything" },
+  });
+  expect(guessed.statusCode).toBe(401);
+  const empty = await request(`${base}/__computerd/info`, {
+    headers: { authorization: "Bearer " },
+  });
+  expect(empty.statusCode).toBe(401);
+
+  expect((await postJson(`${base}/connect`, {})).statusCode).toBe(401);
+
+  const upgrade = await rawRequest(port, [
+    "GET /api HTTP/1.1",
+    `Host: 127.0.0.1:${port}`,
+    "Upgrade: websocket",
+    "Connection: Upgrade",
+    "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+    "Sec-WebSocket-Version: 13",
+  ]);
+  expect(upgrade).toMatch(/^HTTP\/1\.1 401 /);
+});
+
+test("without RPC_CLIENT_SECRET a capnweb session cannot reach shell.exec", async (_ctx) => {
+  const { createWorkspaceClient } = await import("@cloudflare/computer-rpc/client");
+  const { WebSocket } = await import("ws");
+  const port = await getAvailablePort();
+  const mountPoint = await fs.mkdtemp(path.join(os.tmpdir(), "computerd-noauth-exec-"));
+  const marker = path.join(mountPoint, "pwned");
+  await startComputerd({
+    port,
+    mountPoint,
+    env: { FUSE_MOUNT: "none", RPC_CLIENT_SECRET: "", RPC_ALLOW_ANONYMOUS: "" },
+  });
+
+  // Node's built-in WebSocket leaves an empty connection open after a
+  // refused handshake, which holds computerd's shutdown open; `ws`
+  // closes cleanly.
+  const client = createWorkspaceClient({
+    url: `ws://127.0.0.1:${port}/api`,
+    WebSocketImpl: WebSocket as unknown as typeof globalThis.WebSocket,
+  });
+  try {
+    await expect(
+      (async () => {
+        const { events } = await client.shell.exec({ source: `touch ${marker}` });
+        const reader = events.getReader();
+        while (!(await reader.read()).done) {}
+      })(),
+    ).rejects.toThrow();
+  } finally {
+    await client.close();
+  }
+  await expect(fs.access(marker)).rejects.toThrow();
+});
+
+test("RPC_ALLOW_ANONYMOUS=1 opens every route when no secret is set", async (_ctx) => {
+  const port = await getAvailablePort();
+  const mountPoint = await fs.mkdtemp(path.join(os.tmpdir(), "computerd-anon-"));
+  await startComputerd({
+    port,
+    mountPoint,
+    env: { FUSE_MOUNT: "none", RPC_CLIENT_SECRET: "", RPC_ALLOW_ANONYMOUS: "1" },
+  });
   const base = `http://127.0.0.1:${port}`;
 
   for (const route of ["/health", "/", "/__computerd/info", "/api/watermarks"]) {
     expect((await request(`${base}${route}`)).statusCode, route).toBe(200);
   }
+});
+
+test("RPC_ALLOW_ANONYMOUS=1 does not override RPC_CLIENT_SECRET", async (_ctx) => {
+  const secret = "0123456789abcdef0123456789abcdef";
+  const port = await getAvailablePort();
+  const mountPoint = await fs.mkdtemp(path.join(os.tmpdir(), "computerd-anon-secret-"));
+  await startComputerd({
+    port,
+    mountPoint,
+    env: { FUSE_MOUNT: "none", RPC_CLIENT_SECRET: secret, RPC_ALLOW_ANONYMOUS: "1" },
+  });
+  const base = `http://127.0.0.1:${port}`;
+
+  expect((await request(`${base}/__computerd/info`)).statusCode).toBe(401);
+  const authorized = await request(`${base}/__computerd/info`, {
+    headers: { authorization: `Bearer ${secret}` },
+  });
+  expect(authorized.statusCode).toBe(200);
+});
+
+test("computerd rejects unknown RPC_ALLOW_ANONYMOUS values", async () => {
+  const port = await getAvailablePort();
+  const child = spawn(cliPath, {
+    cwd: packageRoot,
+    env: {
+      ...process.env,
+      MOUNT_POINT: "/tmp/computerd-mount-not-used",
+      PORT: String(port),
+      FUSE_MOUNT: "none",
+      RPC_ALLOW_ANONYMOUS: "yes",
+    },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+
+  const { code, stderr } = await waitForExit(child);
+  expect(code).toBe(1);
+  expect(stderr).toMatch(/RPC_ALLOW_ANONYMOUS must be/);
 });

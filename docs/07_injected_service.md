@@ -170,7 +170,8 @@ These are the variables `computerd` actually consumes (see
 | `MOUNT_POINT` | `/workspace` | Absolute path inside the container to mount the FUSE filesystem at. Ignored when `FUSE_MOUNT=none`. |
 | `FUSE_MOUNT` | `auto` | Backend selector: `auto` probes `/dev/fuse` (linux) or macFUSE (darwin) and falls back to the userspace shim; `fuse` / `macfuse` require the corresponding real backend; `shim` forces the userspace shim; `none` skips the mount entirely. |
 | `EXEC_LOG_MAX_BYTES` | runner default | Caps the per-exec stdout/stderr log retained in-memory. |
-| `RPC_CLIENT_SECRET` | unset | When set, every route except `/health` requires it as `Authorization: Bearer <secret>`, including the `/api` upgrade. Unset leaves the surface open. The Cloudflare backend generates one per workspace and sets it at launch. |
+| `RPC_CLIENT_SECRET` | unset | Every route except `/health` requires it as `Authorization: Bearer <secret>`, including the `/api` upgrade. Unset, those routes refuse every request unless `RPC_ALLOW_ANONYMOUS=1`. The Cloudflare backend generates one per workspace and sets it at launch. |
+| `RPC_ALLOW_ANONYMOUS` | unset | `1` opens every route without a token when `RPC_CLIENT_SECRET` is unset. For local runs and harnesses only; ignored when a secret is set. Any value other than `1`, `0`, or empty refuses to boot. |
 | `COMPUTER_VAR_*` | unset | Forwarded into every `shell.exec` command with the prefix stripped, so `COMPUTER_VAR_NODE_ENV` arrives as `NODE_ENV`. |
 | `LOG_FILE` | unset | If set, every `console.log` / `console.error` line and any `uncaughtException` / `unhandledRejection` is also appended to this file. Stdout/stderr behaviour is unchanged. |
 

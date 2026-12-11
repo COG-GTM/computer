@@ -61,6 +61,7 @@ CID=$(docker run --rm -d \
   -v "$BINARY:/usr/local/bin/computerd:ro" \
   -p "$HOST_PORT:8080" \
   -e PORT=8080 \
+  -e RPC_ALLOW_ANONYMOUS=1 \
   -e MOUNT_POINT=/workspace \
   "$IMAGE_TAG" \
   /usr/local/bin/computerd)
