@@ -20,8 +20,7 @@ The HTTP server listens on the port provided by the `PORT` environment variable,
 
 ```sh
 export RPC_CLIENT_SECRET="$(openssl rand -hex 32)"
-PORT=45678 MOUNT_POINT=/tmp/workspace npx -p @cloudflare/computerd computerd &
-curl -H "Authorization: Bearer $RPC_CLIENT_SECRET" localhost:45678/__computerd/info
+PORT=45678 MOUNT_POINT=/tmp/workspace npx -p @cloudflare/computerd computerd
 ```
 
 Current endpoints:
