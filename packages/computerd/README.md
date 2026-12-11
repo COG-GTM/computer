@@ -19,7 +19,7 @@ Computer daemon CLI and FUSE mount package.
 The HTTP server listens on the port provided by the `PORT` environment variable, defaulting to `45678`. The FUSE mount point is provided by `MOUNT_POINT`, defaulting to `/workspace`. The backing VFS stores files under the same absolute prefix: VFS `/workspace/repo/a.txt` is visible to container processes as `/workspace/repo/a.txt`, so capnweb reads, shim materialisation, and shell `exec` agree on absolute paths.
 
 ```sh
-RPC_CLIENT_SECRET=<secret> PORT=45678 MOUNT_POINT=/tmp/workspace npx -p @cloudflare/computerd computerd
+RPC_CLIENT_SECRET="$(openssl rand -hex 32)" PORT=45678 MOUNT_POINT=/tmp/workspace npx -p @cloudflare/computerd computerd
 ```
 
 Current endpoints:
