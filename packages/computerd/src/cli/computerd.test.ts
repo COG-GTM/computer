@@ -579,20 +579,25 @@ async function startComputerd({
 }: {
   port: number;
   mountPoint: string;
-  env?: Record<string, string>;
+  env?: Record<string, string | undefined>;
 }) {
+  // Most cases here exercise the surface itself rather than its
+  // authorization, so they opt into the anonymous mode the harnesses
+  // use. The authorization cases override it, and an undefined value
+  // leaves the variable out of the child's environment entirely.
+  const childEnv = {
+    ...process.env,
+    MOUNT_POINT: mountPoint,
+    PORT: String(port),
+    RPC_ALLOW_ANONYMOUS: "1",
+    ...env,
+  };
+  for (const [key, value] of Object.entries(childEnv)) {
+    if (value === undefined) delete childEnv[key];
+  }
   const child = spawn(cliPath, {
     cwd: packageRoot,
-    // Most cases here exercise the surface itself rather than its
-    // authorization, so they opt into the anonymous mode the harnesses
-    // use. The authorization cases override it.
-    env: {
-      ...process.env,
-      MOUNT_POINT: mountPoint,
-      PORT: String(port),
-      RPC_ALLOW_ANONYMOUS: "1",
-      ...env,
-    },
+    env: childEnv,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
@@ -870,7 +875,7 @@ test("without RPC_CLIENT_SECRET every route but /health refuses", async (_ctx) =
   await startComputerd({
     port,
     mountPoint,
-    env: { FUSE_MOUNT: "none", RPC_CLIENT_SECRET: "", RPC_ALLOW_ANONYMOUS: "" },
+    env: { FUSE_MOUNT: "none", RPC_CLIENT_SECRET: undefined, RPC_ALLOW_ANONYMOUS: undefined },
   });
   const base = `http://127.0.0.1:${port}`;
 
