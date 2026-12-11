@@ -408,7 +408,7 @@ stubs or on busy `exec` workloads. The full contract is in
 
 To hunt leaks, set `CAPNWEB_TRACK_STUBS=1` and read `stubSnapshot()`
 from `@cloudflare/computer-rpc/debug`, or hit `GET /__computerd/stubs`
-on a computerd instance.
+on a computerd instance with its `RPC_CLIENT_SECRET` bearer token.
 
 ## Package entrypoints
 
