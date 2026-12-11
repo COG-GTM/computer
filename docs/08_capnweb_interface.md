@@ -320,7 +320,7 @@ type WireError = {
 | `EEXEC_BUSY` | `exec` was called with an `id` that's already in use by a live run. |
 | `ELOG_TRUNCATED` | `getExec` resume point is older than the retained log. |
 | `ESHUTDOWN` | **(reserved)** Server is shutting down; reconnect after the next boot. Not raised today. |
-| `EAUTH` | **(reserved)** Handshake auth failed. Not raised today — computerd refuses an upgrade without the bearer secret with HTTP 401 before any session starts; see [07. Injected Service](./07_injected_service.md). |
+| `EAUTH` | **(reserved)** Handshake auth failed. Not raised today — computerd refuses an upgrade without the bearer secret with HTTP 401 before any session starts, unless no secret is set and `RPC_ALLOW_ANONYMOUS=1`; see [07. Injected Service](./07_injected_service.md). |
 | `EPROTOCOL` | **(reserved)** Wire framing or version mismatch. Not raised today. |
 
 The host-side capnweb adapter rethrows as `WorkspaceError`. Today
@@ -364,8 +364,9 @@ case depends on a particular resolution.
   (constructor option, env var, both), the wire shape of the
   handshake, and which categories of change require a date bump
   (additive vs. breaking).
-- **Connection auth.** The handshake currently trusts anything that
-  can reach the port. See the same item in
+- **Connection auth.** The handshake requires the `RPC_CLIENT_SECRET`
+  bearer token, or is open to anyone when no secret is set and
+  `RPC_ALLOW_ANONYMOUS=1`. See the same item in
   [07. Injected Service](./07_injected_service.md#open-questions); the
   capnweb side will likely grow a pre-bootstrap auth phase to match
   whatever scheme the injected service settles on.

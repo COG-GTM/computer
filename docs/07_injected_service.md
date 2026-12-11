@@ -217,7 +217,8 @@ use case depends on a particular resolution.
 
 - **Connection auth.** Today the WebSocket endpoint requires the
   `RPC_CLIENT_SECRET` bearer token on the upgrade and refuses
-  everything when no secret is set (see the table above). The secret
+  everything when no secret is set, unless `RPC_ALLOW_ANONYMOUS=1`
+  (see the table above). The secret
   is long-lived for the container's lifetime. Providers with broader
   network exposure may want something stronger: a per-connection
   challenge, or an mTLS client cert provisioned at boot. The wire
