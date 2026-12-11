@@ -583,12 +583,14 @@ async function startComputerd({
 }) {
   // Most cases here exercise the surface itself rather than its
   // authorization, so they opt into the anonymous mode the harnesses
-  // use. The authorization cases override it, and an undefined value
+  // use, without any secret the calling shell exported. The
+  // authorization cases override both, and an undefined value
   // leaves the variable out of the child's environment entirely.
   const childEnv = {
     ...process.env,
     MOUNT_POINT: mountPoint,
     PORT: String(port),
+    RPC_CLIENT_SECRET: undefined,
     RPC_ALLOW_ANONYMOUS: "1",
     ...env,
   };
