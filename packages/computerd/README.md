@@ -19,7 +19,9 @@ Computer daemon CLI and FUSE mount package.
 The HTTP server listens on the port provided by the `PORT` environment variable, defaulting to `45678`. The FUSE mount point is provided by `MOUNT_POINT`, defaulting to `/workspace`. The backing VFS stores files under the same absolute prefix: VFS `/workspace/repo/a.txt` is visible to container processes as `/workspace/repo/a.txt`, so capnweb reads, shim materialisation, and shell `exec` agree on absolute paths.
 
 ```sh
-RPC_CLIENT_SECRET="$(openssl rand -hex 32)" PORT=45678 MOUNT_POINT=/tmp/workspace npx -p @cloudflare/computerd computerd
+export RPC_CLIENT_SECRET="$(openssl rand -hex 32)"
+PORT=45678 MOUNT_POINT=/tmp/workspace npx -p @cloudflare/computerd computerd &
+curl -H "Authorization: Bearer $RPC_CLIENT_SECRET" localhost:45678/__computerd/info
 ```
 
 Current endpoints:
@@ -40,7 +42,7 @@ token that could match, so those routes refuse every request. Local
 runs and the container harnesses that want the surface open without a
 token set `RPC_ALLOW_ANONYMOUS=1`; the server still listens on every
 interface in that mode, so only use it where nothing untrusted can reach
-the port. `RPC_ALLOW_ANONYMOUS` has no effect when a secret is set.
+the port. `RPC_ALLOW_ANONYMOUS` never bypasses a configured secret.
 
 Current filesystem support:
 
