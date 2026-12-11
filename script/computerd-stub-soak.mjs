@@ -196,6 +196,10 @@ async function main() {
     MOUNT_POINT: mountPoint,
     PORT: String(port),
     FUSE_MOUNT: "none",
+    // The soak's client sends no token, so a secret exported in the
+    // calling shell must not reach the child.
+    RPC_CLIENT_SECRET: undefined,
+    RPC_ALLOW_ANONYMOUS: "1",
     CAPNWEB_TRACK_STUBS: "1",
   };
 

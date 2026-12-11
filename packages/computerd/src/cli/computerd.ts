@@ -82,6 +82,12 @@ function parseMountPoint(value: string | undefined): string {
   return mountPoint;
 }
 
+function parseAllowAnonymous(value: string | undefined): boolean {
+  if (value === undefined || value === "" || value === "0") return false;
+  if (value === "1") return true;
+  throw new Error(`RPC_ALLOW_ANONYMOUS must be "1" or "0", got ${JSON.stringify(value)}`);
+}
+
 function send(
   response: ServerResponse,
   statusCode: number,
@@ -106,11 +112,18 @@ function requestPath(request: IncomingMessage): string {
 // started.
 const UNAUTHENTICATED_PATHS = new Set(["/health"]);
 
-// When RPC_CLIENT_SECRET is set, every other route requires it as a
-// bearer token. When it is unset there is nothing to check and the
-// surface is open, which is how the harnesses and local runs work.
-function isAuthorized(request: IncomingMessage, secret: string | undefined): boolean {
-  if (secret === undefined) return true;
+// Every other route requires RPC_CLIENT_SECRET as a bearer token. The
+// surface hands shell exec and the whole workspace to whoever passes,
+// so an absent secret refuses everything rather than allowing it. The
+// one way to open the surface without a token is the explicit
+// RPC_ALLOW_ANONYMOUS=1 opt-in, which `allowAnonymous` carries and
+// which only ever applies when no secret is set.
+function isAuthorized(
+  request: IncomingMessage,
+  secret: string | undefined,
+  allowAnonymous: boolean,
+): boolean {
+  if (secret === undefined) return allowAnonymous;
   const header = request.headers.authorization;
   if (typeof header !== "string") return false;
   // The scheme token is case-insensitive and may be followed by more
@@ -192,6 +205,7 @@ function createHTTPServer(
   info: ComputerdInfo,
   rpc: ReturnType<typeof createWorkspaceServer>,
   secret: string | undefined,
+  allowAnonymous: boolean,
   getStats?: () => Record<string, unknown>,
 ): HTTPHandle {
   // Holds the current outbound capnweb session opened via /connect.
@@ -204,7 +218,7 @@ function createHTTPServer(
 
     // Checked before routing so an unauthorized caller cannot learn
     // which routes exist.
-    if (!UNAUTHENTICATED_PATHS.has(path) && !isAuthorized(request, secret)) {
+    if (!UNAUTHENTICATED_PATHS.has(path) && !isAuthorized(request, secret, allowAnonymous)) {
       send(response, 401, "unauthorized\n", {
         "www-authenticate": "Bearer",
         "content-type": "text/plain; charset=utf-8",
@@ -347,7 +361,7 @@ function createHTTPServer(
     acceptWebSocketSession(ws, rpc);
   });
   server.on("upgrade", (request, socket, head) => {
-    if (!isAuthorized(request, secret)) {
+    if (!isAuthorized(request, secret, allowAnonymous)) {
       socket.write(
         "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer\r\nConnection: close\r\n\r\n",
       );
@@ -583,6 +597,14 @@ async function main(): Promise<void> {
   // reintroduce the leak.
   const clientSecret = process.env.RPC_CLIENT_SECRET?.trim() || undefined;
   delete process.env.RPC_CLIENT_SECRET;
+  const allowAnonymous = parseAllowAnonymous(process.env.RPC_ALLOW_ANONYMOUS);
+  if (clientSecret === undefined) {
+    console.error(
+      allowAnonymous
+        ? "[warn] RPC_ALLOW_ANONYMOUS=1 and RPC_CLIENT_SECRET is unset: every route is open to anyone who can reach the port"
+        : "[warn] RPC_CLIENT_SECRET is unset: every route except /health refuses requests (set RPC_ALLOW_ANONYMOUS=1 to open it)",
+    );
+  }
 
   const port = parsePort(process.env.PORT);
   const mountPoint = parseMountPoint(process.env.MOUNT_POINT);
@@ -677,7 +699,7 @@ async function main(): Promise<void> {
         }
       : {}),
   });
-  const http = createHTTPServer(info, rpc, clientSecret, () => ({
+  const http = createHTTPServer(info, rpc, clientSecret, allowAnonymous, () => ({
     ...collectDbStats(db),
     ...(fuse?.getBufferStats?.() ?? {}),
   }));

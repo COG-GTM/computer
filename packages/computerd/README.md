@@ -19,6 +19,7 @@ Computer daemon CLI and FUSE mount package.
 The HTTP server listens on the port provided by the `PORT` environment variable, defaulting to `45678`. The FUSE mount point is provided by `MOUNT_POINT`, defaulting to `/workspace`. The backing VFS stores files under the same absolute prefix: VFS `/workspace/repo/a.txt` is visible to container processes as `/workspace/repo/a.txt`, so capnweb reads, shim materialisation, and shell `exec` agree on absolute paths.
 
 ```sh
+export RPC_CLIENT_SECRET="$(openssl rand -hex 32)"
 PORT=45678 MOUNT_POINT=/tmp/workspace npx -p @cloudflare/computerd computerd
 ```
 
@@ -33,10 +34,14 @@ Current endpoints:
 
 All other paths and methods return `404`/`405` with a `text/plain` body.
 
-When `RPC_CLIENT_SECRET` is set, every route above except `/health` requires
-it as `Authorization: Bearer <secret>`, and so does the `/api` upgrade.
-Requests without it get `401`. Leaving the variable unset disables the
-check, which is what the container harnesses rely on.
+Every route above except `/health` requires `RPC_CLIENT_SECRET` as
+`Authorization: Bearer <secret>`, and so does the `/api` upgrade.
+Requests without it get `401`. When the variable is unset there is no
+token that could match, so those routes refuse every request. Local
+runs and the container harnesses that want the surface open without a
+token set `RPC_ALLOW_ANONYMOUS=1`; the server still listens on every
+interface in that mode, so only use it where nothing untrusted can reach
+the port. `RPC_ALLOW_ANONYMOUS` never bypasses a configured secret.
 
 Current filesystem support:
 
@@ -114,6 +119,7 @@ Additional environment variables:
 ```sh
 EXEC_LOG_MAX_BYTES=1048576        # cap the in-memory exec log buffer (bytes)
 RPC_CLIENT_SECRET=<secret>        # require Authorization: Bearer <secret> on every route but /health
+RPC_ALLOW_ANONYMOUS=1             # with no secret set, open every route without a token (local runs and harnesses only)
 COMPUTER_VAR_NODE_ENV=production  # forwarded into exec as NODE_ENV
 ```
 

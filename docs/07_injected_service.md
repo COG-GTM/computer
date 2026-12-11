@@ -170,7 +170,8 @@ These are the variables `computerd` actually consumes (see
 | `MOUNT_POINT` | `/workspace` | Absolute path inside the container to mount the FUSE filesystem at. Ignored when `FUSE_MOUNT=none`. |
 | `FUSE_MOUNT` | `auto` | Backend selector: `auto` probes `/dev/fuse` (linux) or macFUSE (darwin) and falls back to the userspace shim; `fuse` / `macfuse` require the corresponding real backend; `shim` forces the userspace shim; `none` skips the mount entirely. |
 | `EXEC_LOG_MAX_BYTES` | runner default | Caps the per-exec stdout/stderr log retained in-memory. |
-| `RPC_CLIENT_SECRET` | unset | When set, every route except `/health` requires it as `Authorization: Bearer <secret>`, including the `/api` upgrade. Unset leaves the surface open. The Cloudflare backend generates one per workspace and sets it at launch. |
+| `RPC_CLIENT_SECRET` | unset | Every route except `/health` requires it as `Authorization: Bearer <secret>`, including the `/api` upgrade. Unset, those routes refuse every request unless `RPC_ALLOW_ANONYMOUS=1`. The Cloudflare backend generates one per workspace and sets it at launch. |
+| `RPC_ALLOW_ANONYMOUS` | unset | `1` opens every route without a token when `RPC_CLIENT_SECRET` is unset. For local runs and harnesses only; it never bypasses a set secret. Any value other than `1`, `0`, or empty refuses to boot. |
 | `COMPUTER_VAR_*` | unset | Forwarded into every `shell.exec` command with the prefix stripped, so `COMPUTER_VAR_NODE_ENV` arrives as `NODE_ENV`. |
 | `LOG_FILE` | unset | If set, every `console.log` / `console.error` line and any `uncaughtException` / `unhandledRejection` is also appended to this file. Stdout/stderr behaviour is unchanged. |
 
@@ -214,16 +215,15 @@ Caveat: **no on-disk persistence yet** (`packages/computerd/README.md`). The sam
 These behaviours aren't fully specified yet. File an issue if your
 use case depends on a particular resolution.
 
-- **Connection auth.** Today the WebSocket endpoint trusts anything
-  that can reach the port. On Cloudflare Containers that's safe
-  because only the owning DO can reach the container's TCP port, but
-  the moment we support providers with broader network exposure the
-  server needs its own auth on the RPC handshake. Candidates: a
-  short-lived shared secret minted by the workspace and passed via an
-  env var, a per-connection challenge, or an mTLS client cert
-  provisioned at boot. The wire surface
-  ([08. Capnweb Interface](./08_capnweb_interface.md)) will need a
-  hello/auth phase before the bootstrap stub is exposed.
+- **Connection auth.** Today the WebSocket endpoint requires the
+  `RPC_CLIENT_SECRET` bearer token on the upgrade and refuses
+  everything when no secret is set, unless `RPC_ALLOW_ANONYMOUS=1`
+  (see the table above). The secret
+  is long-lived for the container's lifetime. Providers with broader
+  network exposure may want something stronger: a per-connection
+  challenge, or an mTLS client cert provisioned at boot. The wire
+  surface ([08. Capnweb Interface](./08_capnweb_interface.md)) would
+  then need a hello/auth phase before the bootstrap stub is exposed.
 - **Process user and file ownership.** `computerd` currently runs as
   whatever user the sandbox image's `ENTRYPOINT` runs as — typically
   `root`, which is a poor default for a process that mounts FUSE and

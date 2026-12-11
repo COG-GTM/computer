@@ -273,7 +273,8 @@ workloads inside a single request.
 
 Leak discovery is instrumented via `CAPNWEB_TRACK_STUBS=1` and
 `stubSnapshot()` from `@cloudflare/computer-rpc/debug`. computerd
-exposes the snapshot at `GET /__computerd/stubs` when the flag is set;
+exposes the snapshot at `GET /__computerd/stubs` when the flag is set,
+behind the same bearer token as every route but `/health`;
 the soak script at `script/computerd-stub-soak.mjs` and the workerd
 soak at `packages/computer/tests/stub-soak.test.ts` use it to
 prove no unbounded growth under sustained workloads.

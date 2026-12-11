@@ -69,6 +69,8 @@ async function bootContainer() {
     "-e",
     "PORT=8080",
     "-e",
+    "RPC_ALLOW_ANONYMOUS=1",
+    "-e",
     "MOUNT_POINT=/workspace",
     "debian:stable-slim",
     "bash",

@@ -62,4 +62,6 @@ console.log(stubSnapshot());
 ```
 
 The counter is opt-in and has no cost when disabled. `computerd`
-exposes the snapshot at `GET /__computerd/stubs` when tracking is on.
+exposes the snapshot at `GET /__computerd/stubs` when tracking is on;
+like every route but `/health`, it requires the `RPC_CLIENT_SECRET`
+bearer token.
